@@ -1,0 +1,8 @@
+# Always-on local install: Docker starts these again after a reboot. Compose reads this file by itself.
+services:
+  db:
+    restart: unless-stopped
+  redis:
+    restart: unless-stopped
+  mailpit:
+    restart: unless-stopped

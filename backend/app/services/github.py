@@ -102,7 +102,7 @@ class Profile:
 
 
 @dataclass
-class PublicRepo:
+class FoundRepo:
     github_repo_id: int
     name: str
     description: str | None
@@ -387,13 +387,22 @@ def still_follows(client: httpx2.Client, token: str, follower: str, username: st
     return True
 
 
-def list_public_repos(
-    client: httpx2.Client, token: str, username: str, reserve: int = 0
-) -> list[PublicRepo]:
+def list_repos(
+    client: httpx2.Client,
+    token: str,
+    username: str,
+    installation_id: int | None,
+    reserve: int = 0,
+) -> list[FoundRepo]:
     items = _get_all(client, token, f"/users/{username}/repos", {"type": "owner"}, reserve)
+    if installation_id is not None:
+        # GitHub only names private repos here, and only the ones the app was installed on.
+        path = f"/user/installations/{installation_id}/repositories"
+        installed = _get_all(client, token, path, {}, reserve, key="repositories")
+        items += [item for item in installed if item.get("private")]
     try:
         repos = {
-            item["id"]: PublicRepo(
+            item["id"]: FoundRepo(
                 github_repo_id=item["id"],
                 name=item["name"],
                 description=item["description"],
@@ -403,7 +412,6 @@ def list_public_repos(
                 pushed_at=_time(item.get("pushed_at")),
             )
             for item in items
-            if not item["private"]
         }
     except (KeyError, TypeError, ValueError):
         raise GithubError from None
@@ -411,8 +419,14 @@ def list_public_repos(
 
 
 def _get_all(
-    client: httpx2.Client, token: str, path: str, params: dict[str, str | int], reserve: int
+    client: httpx2.Client,
+    token: str,
+    path: str,
+    params: dict[str, str | int],
+    reserve: int,
+    key: str | None = None,
 ) -> list[dict[str, Any]]:
+    """Reads every page. Some lists come inside an object, under the name in `key`."""
     items: list[dict[str, Any]] = []
     page = 1
     while True:
@@ -421,7 +435,8 @@ def _get_all(
                 client, token, path, params={**params, "per_page": PAGE_SIZE, "page": page}
             )
             response.raise_for_status()
-            batch = response.json()
+            body = response.json()
+            batch = body.get(key) if key and isinstance(body, dict) else body
             if not isinstance(batch, list):
                 raise GithubError
             remaining = int(response.headers.get("x-ratelimit-remaining", reserve))

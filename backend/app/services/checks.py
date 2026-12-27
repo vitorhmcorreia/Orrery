@@ -78,8 +78,8 @@ def check_account(
             followers = github.list_followers(client, token, profile.username, reserve)
             missing = _find_missing(_known_followers(db, account), followers)
             asked = _ask_who_follows(client, token, profile.username, missing, followers)
-        found = github.list_public_repos(client, token, profile.username, reserve)
         installation = github.find_installation(client, token, account.github_user_id)
+        found = github.list_repos(client, token, profile.username, installation, reserve)
 
         # The lock keeps an import running at the same time from recording the same change twice.
         db.refresh(account, with_for_update=True)
@@ -299,7 +299,7 @@ def _save_count(db: Session, account: GithubAccount, followers: int) -> None:
     )
 
 
-def save_repos(db: Session, account: GithubAccount, found: Sequence[github.PublicRepo]) -> None:
+def save_repos(db: Session, account: GithubAccount, found: Sequence[github.FoundRepo]) -> None:
     now = datetime.now(UTC)
     saved = {repo.github_repo_id: repo for repo in _saved_repos(db, account, found)}
     for item in found:
@@ -329,7 +329,7 @@ def save_repos(db: Session, account: GithubAccount, found: Sequence[github.Publi
 
 
 def _saved_repos(
-    db: Session, account: GithubAccount, found: Sequence[github.PublicRepo]
+    db: Session, account: GithubAccount, found: Sequence[github.FoundRepo]
 ) -> Sequence[Repo]:
     github_ids = [item.github_repo_id for item in found]
     # The READMEs are large, and the database host limits how much is read in a month.
@@ -351,7 +351,7 @@ def _without_readme(db: Session, account: GithubAccount) -> Sequence[Repo]:
     ).all()
 
 
-def _count_changes(repo: Repo, item: github.PublicRepo) -> list[tuple[str, int]]:
+def _count_changes(repo: Repo, item: github.FoundRepo) -> list[tuple[str, int]]:
     counts = [
         ("star", item.stars - repo.stars),
         ("unstar", repo.stars - item.stars),

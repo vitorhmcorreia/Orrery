@@ -22,7 +22,7 @@ Not built yet, planned for v1.1: FR2 (Google login), FR4 (login codes), FR5 (two
 - FR22: Followers are shown with their avatar.
 
 **Repos**
-- FR9: The system shall import the user's public repos after GitHub is connected.
+- FR9: The system shall import the user's public repos after GitHub is connected, and the private repos the GitHub App is installed on.
 - FR10: The user can view each repo's stars, forks, language and README.
 
 **Tracking and alerts**

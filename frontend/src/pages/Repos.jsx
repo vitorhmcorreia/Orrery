@@ -70,7 +70,7 @@ function Repos() {
         <p className="section__empty" role="status">
           {running
             ? 'Reading your repos from GitHub…'
-            : 'No public repos found on your GitHub account.'}
+            : 'No repos found on your GitHub account.'}
         </p>
       )}
       {data?.repos.length > 0 && <RepoList key={visit} repos={data.repos} />}

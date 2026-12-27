@@ -114,7 +114,7 @@ class Repo(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     traffic_saved_on: Mapped[dt.date | None] = mapped_column(Date)
-    # False once the repo is private, deleted or moved away. Its history stays.
+    # False once the repo is deleted, moved away, or private without the app. Its history stays.
     is_listed: Mapped[bool] = mapped_column(default=True, server_default=true())
 
     account: Mapped[GithubAccount] = relationship()

@@ -61,8 +61,9 @@ function Privacy() {
             and website.
           </li>
           <li>
-            <strong>Your GitHub history:</strong> your public repos and their READMEs, stars, forks,
-            views, clones, and referring sites, and the public usernames of your followers.
+            <strong>Your GitHub history:</strong> your public repos, and the private ones you install
+            the app on, with their READMEs, stars, forks, views, clones, and referring sites, and the
+            public usernames of your followers.
           </li>
           <li>
             <strong>Your GitHub access:</strong> an encrypted key that lets the app read this data.

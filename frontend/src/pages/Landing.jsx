@@ -25,10 +25,11 @@ const READS = [
   'Your public profile: name, avatar, bio, location, company, and website',
   'The public usernames of your followers',
   'Your public repos: name, description, language, stars, forks, and README',
+  'The same for private repos, but only the ones you install the app on',
   'Views, clones, and referring sites of the repos you choose',
 ]
 
-const DOES_NOT_READ = ['Private repos', 'Your code', 'Issues, pull requests, or messages']
+const DOES_NOT_READ = ['Private repos you don’t choose', 'Your code', 'Issues, pull requests, or messages']
 
 const QUESTIONS = [
   [

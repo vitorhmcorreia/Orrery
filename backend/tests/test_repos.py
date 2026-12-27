@@ -48,7 +48,7 @@ def test_pages_never_call_github(client: TestClient, github: FakeGithub, logged_
     assert github.requests == []
 
 
-def test_imports_every_page_and_skips_private_repos(
+def test_imports_every_page_and_skips_private_repos_without_the_app(
     client: TestClient, db: Session, github: FakeGithub, logged_in: str
 ) -> None:
     github.repos = [repo_json(n, f"repo-{n}") for n in range(1, 131)]
@@ -57,6 +57,32 @@ def test_imports_every_page_and_skips_private_repos(
 
     assert db.scalar(select(func.count()).select_from(Repo)) == 130
     assert db.scalar(select(Repo).where(Repo.name == "secret")) is None
+
+
+def test_imports_private_repos_the_app_is_installed_on(
+    client: TestClient, db: Session, github: FakeGithub, logged_in: str
+) -> None:
+    github.installation = 77
+    github.repos = [repo_json(n, f"repo-{n}", private=n > 5) for n in range(1, 131)]
+    connect(client)
+
+    assert db.scalar(select(func.count()).select_from(Repo)) == 130
+    assert all(db.scalars(select(Repo.is_listed)))
+
+
+def test_private_repo_keeps_its_history_when_the_app_is_removed(
+    client: TestClient, db: Session, github: FakeGithub, logged_in: str
+) -> None:
+    github.installation = 77
+    github.repos.append(repo_json(500, "secret", private=True))
+    connect(client)
+    github.installation = None
+
+    client.post("/repos/import")
+
+    secret = db.scalars(select(Repo).where(Repo.name == "secret")).one()
+    db.refresh(secret)
+    assert secret.is_listed is False
 
 
 def test_importing_again_updates_repos_without_duplicates(

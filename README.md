@@ -17,7 +17,7 @@ See the orange bars? GitHub already deleted those days. The green ones are still
 
 Orrery only reads from GitHub, so it can't touch your repos or your account.
 
-For traffic, you have to install the GitHub App on your repos. The first time, you get the last 14 days, because that's all GitHub still has. After that it keeps adding up.
+For traffic, you have to install the GitHub App on your repos. The first time, you get the last 14 days, because that's all GitHub still has. After that it keeps adding up. Private repos show up too, but only the ones you install the app on. Their READMEs stay out, because the app doesn't ask to read your code.
 
 ![Repos page in the dark theme, with stars, forks and a small views chart for each repo.](docs/images/repos-dark.png)
 
@@ -129,6 +129,15 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 You can leave out the `SMTP_` keys, because email goes to Mailpit by default. `MIGRATION_DATABASE_URL`, `CRON_SECRET`, `RUN_WORKER` and `CLIENT_IP_HEADER` are for a live site. See the [deploy guide](docs/deploy.md) and [render.yaml](render.yaml).
 
 On Windows, use `127.0.0.1` in the database and Redis addresses. `localhost` works too, but Windows tries IPv6 first and every new connection takes about 2 seconds longer.
+
+### Keep it running on Linux
+
+`docker-compose.override.yml` starts the Docker services again after a reboot. For the rest, set `RUN_WORKER=true` and a random `CRON_SECRET` in `backend/.env`, so the API runs the jobs itself, and use systemd user services for:
+
+- the API: `uvicorn app.main:app --host 127.0.0.1 --port 8001`
+- the website: `npm run build`, then `vite preview --port 5173 --strictPort`
+- an hourly timer at minute 17 that sends a `POST` to `/jobs/run` with the header `X-Cron-Secret`
+- a daily timer for `scripts/backup_local.sh`, which copies the database to `~/backups/orrery`
 
 ### Tests
 

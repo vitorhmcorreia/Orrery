@@ -93,7 +93,10 @@ class FakeGithub:
                 found.append(mine | {"suspended_at": None})
             return httpx2.Response(200, json={"installations": found})
         if path == f"/users/{self.login}/repos":
-            return self.page(request, self.repos)
+            return self.page(request, [repo for repo in self.repos if not repo["private"]])
+        # Any number, because a test can change the installation while a check runs.
+        if path.startswith("/user/installations/") and path.endswith("/repositories"):
+            return self.page(request, self.repos, key="repositories")
         if path == f"/users/{self.login}/followers":
             if self.followers_status != 200:
                 return httpx2.Response(self.followers_status, json={})
@@ -122,11 +125,14 @@ class FakeGithub:
             return httpx2.Response(200, text=self.readmes[name])
         return httpx2.Response(404, json={})
 
-    def page(self, request: httpx2.Request, items: list[dict[str, object]]) -> httpx2.Response:
+    def page(
+        self, request: httpx2.Request, items: list[dict[str, object]], key: str | None = None
+    ) -> httpx2.Response:
         page, size = int(request.url.params["page"]), int(request.url.params["per_page"])
+        found = items[(page - 1) * size : page * size]
         return httpx2.Response(
             200,
-            json=items[(page - 1) * size : page * size],
+            json={"total_count": len(items), key: found} if key else found,
             headers={"x-ratelimit-remaining": str(self.remaining)},
         )
 
