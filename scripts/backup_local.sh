@@ -3,10 +3,12 @@
 # The copy is read back and must hold the main tables before older copies are removed.
 #
 #   ORRERY_BACKUP_DIR    where the copies go (~/backups/orrery)
-# A second, encrypted copy for a cloud folder, made only when all three are set:
+# A second, encrypted copy for a cloud folder, made when the first three are set:
 #   ORRERY_OFFSITE_DIR   where the .age files go
 #   ORRERY_OFFSITE_MOUNT the mount point of that folder. Nothing is written while it isn't mounted.
 #   ORRERY_AGE_KEY       an age key file. Keep a copy of the key somewhere else: without it those files are useless.
+#   ORRERY_OFFSITE_REMOTE  optional, the same folder as an rclone remote (name:path). A mount can answer from its own
+#                        cache, so the run then waits until the remote itself has the whole file.
 # With ORRERY_OTLP set, a run that worked sends orrery_backup_last_success_timestamp_seconds.
 #
 # Both places keep the newest 30 copies and the first one of each of the last 12 months.
@@ -17,6 +19,9 @@
 #   age -d -i KEY orrery-DATE.dump.age > orrery-DATE.dump
 #   docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" restore_test'
 #   docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d restore_test --no-owner' < orrery-DATE.dump
+# To use it, stop the API, swap the two databases and start the API again. The old one stays as before_restore:
+#   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres \
+#     -c "ALTER DATABASE $POSTGRES_DB RENAME TO before_restore" -c "ALTER DATABASE restore_test RENAME TO $POSTGRES_DB"'
 set -euo pipefail
 umask 077
 
@@ -57,6 +62,8 @@ trap 'rm -f "$file.part" "$file.list" ${offsite:+"$offsite.part"}' EXIT
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" --format=custom "$POSTGRES_DB"' \
   >"$file.part" || fail "the database could not be copied"
 docker compose exec -T db pg_restore --list <"$file.part" >"$file.list" || fail "the copy can't be read"
+# The list is at the start of the file. Only a full read notices a copy that was cut off.
+docker compose exec -T db pg_restore -f /dev/null <"$file.part" || fail "the copy is not complete"
 for table in users github_accounts repos traffic_daily follower_counts follower_events; do
   grep -q "TABLE DATA public $table " "$file.list" || fail "the copy has no $table table"
 done
@@ -64,7 +71,9 @@ mv -f "$file.part" "$file"
 echo "Saved $file ($(stat -c %s "$file") bytes)"
 thin_out "$dest" .dump
 
-if [ -n "${ORRERY_OFFSITE_DIR:-}" ] && [ -n "${ORRERY_OFFSITE_MOUNT:-}" ] && [ -n "${ORRERY_AGE_KEY:-}" ]; then
+if [ -n "${ORRERY_OFFSITE_DIR:-}${ORRERY_OFFSITE_MOUNT:-}${ORRERY_AGE_KEY:-}" ]; then
+  [ -n "${ORRERY_OFFSITE_DIR:-}" ] && [ -n "${ORRERY_OFFSITE_MOUNT:-}" ] && [ -n "${ORRERY_AGE_KEY:-}" ] ||
+    fail "ORRERY_OFFSITE_DIR, ORRERY_OFFSITE_MOUNT and ORRERY_AGE_KEY must all be set"
   # Under a mount that is gone there is an empty folder, and a copy written there never leaves the computer.
   mountpoint -q "$ORRERY_OFFSITE_MOUNT" || fail "$ORRERY_OFFSITE_MOUNT is not mounted"
   mkdir -p "$ORRERY_OFFSITE_DIR"
@@ -73,7 +82,15 @@ if [ -n "${ORRERY_OFFSITE_DIR:-}" ] && [ -n "${ORRERY_OFFSITE_MOUNT:-}" ] && [ -
   age -r "$recipient" -o "$offsite.part" "$file" || fail "the encrypted copy could not be written"
   age -d -i "$ORRERY_AGE_KEY" "$offsite.part" | cmp -s - "$file" || fail "the encrypted copy can't be read back"
   mv -f "$offsite.part" "$offsite"
-  echo "Saved $offsite"
+  if [ -n "${ORRERY_OFFSITE_REMOTE:-}" ]; then
+    size="$(stat -c %s "$offsite")"
+    for ((try = 1; ; try++)); do
+      [ "$(rclone lsf --format s "$ORRERY_OFFSITE_REMOTE/$name.age" 2>/dev/null)" != "$size" ] || break
+      [ "$try" -lt 30 ] || fail "$ORRERY_OFFSITE_REMOTE does not have the encrypted copy after 5 minutes"
+      sleep 10
+    done
+  fi
+  echo "Saved $offsite${ORRERY_OFFSITE_REMOTE:+, and it is on $ORRERY_OFFSITE_REMOTE}"
   thin_out "$ORRERY_OFFSITE_DIR" .dump.age
 fi
 
