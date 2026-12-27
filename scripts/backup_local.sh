@@ -8,7 +8,7 @@
 #   ORRERY_OFFSITE_MOUNT the mount point of that folder. Nothing is written while it isn't mounted.
 #   ORRERY_AGE_KEY       an age key file. Keep a copy of the key somewhere else: without it those files are useless.
 #   ORRERY_OFFSITE_REMOTE  optional, the same folder as an rclone remote (name:path). A mount can answer from its own
-#                        cache, so the run then waits until the remote itself has the whole file.
+#                        cache, so the run then waits until the file read from the remote itself is the same.
 # With ORRERY_OTLP set, a run that worked sends orrery_backup_last_success_timestamp_seconds.
 #
 # Both places keep the newest 30 copies and the first one of each of the last 12 months.
@@ -19,7 +19,7 @@
 #   age -d -i KEY orrery-DATE.dump.age > orrery-DATE.dump
 #   docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" restore_test'
 #   docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d restore_test --no-owner' < orrery-DATE.dump
-# To use it, stop the API, swap the two databases and start the API again. The old one stays as before_restore:
+# To use it, stop the API and the hourly timer (it may start the API again), swap the two databases and start both again. The old one stays as before_restore:
 #   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d postgres \
 #     -c "ALTER DATABASE $POSTGRES_DB RENAME TO before_restore" -c "ALTER DATABASE restore_test RENAME TO $POSTGRES_DB"'
 set -euo pipefail
@@ -71,7 +71,7 @@ mv -f "$file.part" "$file"
 echo "Saved $file ($(stat -c %s "$file") bytes)"
 thin_out "$dest" .dump
 
-if [ -n "${ORRERY_OFFSITE_DIR:-}${ORRERY_OFFSITE_MOUNT:-}${ORRERY_AGE_KEY:-}" ]; then
+if [ -n "${ORRERY_OFFSITE_DIR:-}${ORRERY_OFFSITE_MOUNT:-}${ORRERY_AGE_KEY:-}${ORRERY_OFFSITE_REMOTE:-}" ]; then
   [ -n "${ORRERY_OFFSITE_DIR:-}" ] && [ -n "${ORRERY_OFFSITE_MOUNT:-}" ] && [ -n "${ORRERY_AGE_KEY:-}" ] ||
     fail "ORRERY_OFFSITE_DIR, ORRERY_OFFSITE_MOUNT and ORRERY_AGE_KEY must all be set"
   # Under a mount that is gone there is an empty folder, and a copy written there never leaves the computer.
@@ -83,10 +83,12 @@ if [ -n "${ORRERY_OFFSITE_DIR:-}${ORRERY_OFFSITE_MOUNT:-}${ORRERY_AGE_KEY:-}" ];
   age -d -i "$ORRERY_AGE_KEY" "$offsite.part" | cmp -s - "$file" || fail "the encrypted copy can't be read back"
   mv -f "$offsite.part" "$offsite"
   if [ -n "${ORRERY_OFFSITE_REMOTE:-}" ]; then
-    size="$(stat -c %s "$offsite")"
-    for ((try = 1; ; try++)); do
-      [ "$(rclone lsf --format s "$ORRERY_OFFSITE_REMOTE/$name.age" 2>/dev/null)" != "$size" ] || break
-      [ "$try" -lt 30 ] || fail "$ORRERY_OFFSITE_REMOTE does not have the encrypted copy after 5 minutes"
+    # Byte by byte, because an older copy of the same day can have the same size.
+    until=$((SECONDS + 300))
+    while ! timeout 60 rclone cat --retries 1 --contimeout 10s "$ORRERY_OFFSITE_REMOTE/$name.age" 2>"$file.list" |
+      cmp -s - "$offsite"; do
+      [ "$SECONDS" -lt "$until" ] ||
+        fail "$ORRERY_OFFSITE_REMOTE does not have this copy after 5 minutes: $(tail -n 1 "$file.list")"
       sleep 10
     done
   fi
