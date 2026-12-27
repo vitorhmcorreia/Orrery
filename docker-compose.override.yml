@@ -4,5 +4,6 @@ services:
     restart: unless-stopped
   redis:
     restart: unless-stopped
+  # Only started with "--profile mailpit". Without it, point the SMTP_ keys in backend/.env at a real mail server.
   mailpit:
-    restart: unless-stopped
+    profiles: [mailpit]

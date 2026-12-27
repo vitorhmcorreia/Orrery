@@ -55,7 +55,7 @@ You need Docker, Python 3.11, Node 24 and your own GitHub App. I'm on Windows, s
 2. Start Postgres, Redis and Mailpit:
 
    ```powershell
-   docker compose up -d
+   docker compose --profile mailpit up -d
    ```
 
 3. In `backend/`, install the packages and make your `.env`:
@@ -132,12 +132,20 @@ On Windows, use `127.0.0.1` in the database and Redis addresses. `localhost` wor
 
 ### Keep it running on Linux
 
-`docker-compose.override.yml` starts the Docker services again after a reboot. For the rest, set `RUN_WORKER=true` and a random `CRON_SECRET` in `backend/.env`, so the API runs the jobs itself, and use systemd user services for:
+`docker-compose.override.yml` starts Postgres and Redis again after a reboot. It leaves Mailpit out, so set the `SMTP_` keys in `backend/.env` to a real mail server, or start Mailpit with `docker compose --profile mailpit up -d`. For the rest, set `RUN_WORKER=true` and a random `CRON_SECRET` in `backend/.env`, so the API runs the jobs itself, and use systemd user services for:
 
 - the API: `uvicorn app.main:app --host 127.0.0.1 --port 8001`
-- the website: `npm run build`, then `vite preview --port 5173 --strictPort`
-- an hourly timer at minute 17 that sends a `POST` to `/jobs/run` with the header `X-Cron-Secret`
-- a daily timer for `scripts/backup_local.sh`, which copies the database to `~/backups/orrery`
+- an hourly timer at minute 17 for `scripts/run_jobs_local.sh`, which starts the jobs and reports when GitHub was last read
+- a daily timer for `scripts/backup_local.sh`, which copies the database to `~/backups/orrery`, and to a cloud folder with [age](https://age-encryption.org) encryption if you want
+
+For the website, run `npm run build` and serve `frontend/dist`. Two ways work:
+
+- On your computer only: `vite preview --port 5173 --strictPort`.
+- Behind a reverse proxy with HTTPS, on one address. Serve `frontend/dist` with `/index.html` for unknown paths, and send `/api/*` to the API without the `/api`. Put `VITE_API_URL=/api` in `frontend/.env` before the build. In `backend/.env`, set `FRONTEND_URL` to the address, `API_URL` to the address plus `/api`, `COOKIE_SECURE=true`, and `CLIENT_IP_HEADER` to the header your proxy writes the visitor's address in. Then change both URLs in your GitHub App.
+
+The API sends `Strict-Transport-Security`, and browsers apply it to every port of a host name. If other apps on that host use plain `http://`, remove the header in the proxy.
+
+The scripts can send their times to an OpenTelemetry collector for alerts: set `ORRERY_OTLP`. What each script reads from its environment is at the top of the file.
 
 ### Tests
 
