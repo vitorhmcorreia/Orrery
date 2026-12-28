@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import ScalarSelect, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -11,6 +11,7 @@ from app.models import (
     Repo,
     RepoEvent,
     TrafficDaily,
+    TrafficPage,
     TrafficReferrer,
     User,
 )
@@ -53,26 +54,38 @@ def follower_history(db: Session, user: User) -> Sequence[FollowerCount]:
 
 def traffic_history(
     db: Session, repo: Repo, first: date | None, last: date | None
-) -> tuple[Sequence[TrafficDaily], Sequence[TrafficReferrer]]:
+) -> tuple[Sequence[TrafficDaily], Sequence[TrafficReferrer], Sequence[TrafficPage]]:
     days = select(TrafficDaily).where(TrafficDaily.repo_id == repo.id)
-    newest = select(func.max(TrafficReferrer.date)).where(TrafficReferrer.repo_id == repo.id)
     if first:
         days = days.where(TrafficDaily.date >= first)
-        newest = newest.where(TrafficReferrer.date >= first)
     if last:
         days = days.where(TrafficDaily.date <= last)
-        newest = newest.where(TrafficReferrer.date <= last)
     saved = db.scalars(days.order_by(TrafficDaily.date)).all()
-    # Each saved day of referrers already covers GitHub's last 14 days, so only one is shown.
-    # An older one says nothing about the newest days: GitHub had no referrers for them.
-    if saved:
-        newest = newest.where(TrafficReferrer.date > saved[-1].date - timedelta(days=TRAFFIC_DAYS))
+    newest_day = saved[-1].date if saved else None
+
+    def newest(model: type[TrafficReferrer] | type[TrafficPage]) -> ScalarSelect[date]:
+        query = select(func.max(model.date)).where(model.repo_id == repo.id)
+        if first:
+            query = query.where(model.date >= first)
+        if last:
+            query = query.where(model.date <= last)
+        # Each saved day already covers GitHub's last 14 days, so only one is shown.
+        # An older one says nothing about the newest days: GitHub had nothing for them.
+        if newest_day:
+            query = query.where(model.date > newest_day - timedelta(days=TRAFFIC_DAYS))
+        return query.scalar_subquery()
+
     referrers = (
         select(TrafficReferrer)
-        .where(TrafficReferrer.repo_id == repo.id, TrafficReferrer.date == newest.scalar_subquery())
+        .where(TrafficReferrer.repo_id == repo.id, TrafficReferrer.date == newest(TrafficReferrer))
         .order_by(TrafficReferrer.count.desc(), TrafficReferrer.referrer)
     )
-    return saved, db.scalars(referrers).all()
+    pages = (
+        select(TrafficPage)
+        .where(TrafficPage.repo_id == repo.id, TrafficPage.date == newest(TrafficPage))
+        .order_by(TrafficPage.position)
+    )
+    return saved, db.scalars(referrers).all(), db.scalars(pages).all()
 
 
 def dashboard(db: Session, user: User) -> DashboardOut:

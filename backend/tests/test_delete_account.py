@@ -32,6 +32,7 @@ def fill_every_table(client: TestClient, db: Session, github: FakeGithub) -> Non
     github.traffic = {
         "popular/views": {"views": [day]},
         "popular/popular/referrers": [{"referrer": "google.com", "count": 1, "uniques": 1}],
+        "popular/popular/paths": [{"path": "/a", "title": "a", "count": 1, "uniques": 1}],
     }
     connect(client)
     account = db.scalars(select(GithubAccount)).one()

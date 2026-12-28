@@ -17,7 +17,7 @@ const COMPANIES = [
 
 const KEPT = [
   ['Your account and your GitHub history', 'Until you delete them'],
-  ['Referring sites', 'Every day for 90 days, then one day in every 14'],
+  ['Referring sites and popular pages', 'Every day for 90 days, then one day in every 14'],
   ['Notifications', '90 days'],
   ['A record of each email sent to you, without its text', '30 days'],
   ['Used and expired codes', '7 days'],
@@ -62,7 +62,7 @@ function Privacy() {
           </li>
           <li>
             <strong>Your GitHub history:</strong> your public repos, and the private ones you install
-            the app on, with their READMEs, stars, forks, views, clones, and referring sites, and the
+            the app on, with their READMEs, stars, forks, views, clones, referring sites, and popular pages, and the
             public usernames of your followers.
           </li>
           <li>

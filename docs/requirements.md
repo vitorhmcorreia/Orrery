@@ -37,7 +37,7 @@ Not built yet, planned for v1.1: FR2 (Google login), FR4 (login codes), FR5 (two
 **Charts and history**
 - FR15: The user can view a star history chart for each repo.
 - FR16: The user can view a follower growth chart.
-- FR17: The user can view repo traffic history (views, clones, referrers) beyond GitHub's 14 days.
+- FR17: The user can view repo traffic history (views, clones, referrers, popular pages) beyond GitHub's 14 days.
 
 **Public pages**
 - FR25: Logged-out visitors see a landing page with the features, privacy facts and common questions.

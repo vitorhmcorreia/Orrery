@@ -7,6 +7,7 @@ import ExternalLink from '../components/ExternalLink.jsx'
 import Language from '../components/Language.jsx'
 import LoadError from '../components/LoadError.jsx'
 import Loading from '../components/Loading.jsx'
+import PopularPages from '../components/PopularPages.jsx'
 import Readme from '../components/Readme.jsx'
 import Referrers from '../components/Referrers.jsx'
 import TrafficSection from '../components/TrafficSection.jsx'
@@ -94,6 +95,7 @@ function RepoHistory({ id }) {
         />
         <Referrers items={traffic.data?.referrers} />
       </div>
+      <PopularPages items={traffic.data?.pages} />
     </>
   )
 }

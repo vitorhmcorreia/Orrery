@@ -12,6 +12,7 @@ from app.models import (
     Repo,
     RepoEvent,
     TrafficDaily,
+    TrafficPage,
     TrafficReferrer,
 )
 from tests.fake_github import FakeGithub, connect
@@ -99,6 +100,18 @@ def test_traffic_goes_back_further_than_github(
         TrafficReferrer(repo_id=popular.id, date=ago(days), referrer=name, count=count, uniques=1)
         for days, name, count in [(2, "old.com", 9), (1, "linkedin.com", 3), (1, "google.com", 8)]
     )
+    db.add_all(
+        TrafficPage(
+            repo_id=popular.id,
+            date=ago(days),
+            position=position,
+            path=f"/octo-test/popular/{title}",
+            title=title,
+            count=5,
+            uniques=2,
+        )
+        for days, position, title in [(2, 1, "old"), (1, 2, "issues"), (1, 1, "releases")]
+    )
     db.commit()
 
     body = client.get(f"/repos/{popular.id}/traffic").json()
@@ -109,6 +122,10 @@ def test_traffic_goes_back_further_than_github(
     assert body["days"][0]["unique_views"] == 1
     assert body["days"][0]["unique_clones"] == 2
     assert [item["referrer"] for item in body["referrers"]] == ["google.com", "linkedin.com"]
+    assert body["pages"] == [
+        {"path": "/octo-test/popular/releases", "title": "releases", "count": 5, "uniques": 2},
+        {"path": "/octo-test/popular/issues", "title": "issues", "count": 5, "uniques": 2},
+    ]
 
 
 def test_traffic_range_can_be_chosen(client: TestClient, db: Session, popular: Repo) -> None:
@@ -223,16 +240,29 @@ def test_login_is_required(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 401
 
 
-def test_old_referrers_are_not_shown_as_current(
+def test_old_popular_lists_are_not_shown_as_current(
     client: TestClient, db: Session, popular: Repo
 ) -> None:
     db.execute(delete(TrafficDaily))
     db.execute(delete(TrafficReferrer))
+    db.execute(delete(TrafficPage))
     for days in (200, 20):
         referrer = TrafficReferrer(
             repo_id=popular.id, date=ago(days), referrer=f"{days}.example", count=5, uniques=5
         )
         db.add(referrer)
+        name = f"{days}.example"
+        db.add(
+            TrafficPage(
+                repo_id=popular.id,
+                date=ago(days),
+                position=1,
+                path=f"/{name}",
+                title=name,
+                count=5,
+                uniques=5,
+            )
+        )
     add_traffic(db, popular, 6, 3, 1)
     add_traffic(db, popular, 20, 3, 1)
     add_traffic(db, popular, 200, 3, 1)
@@ -240,7 +270,9 @@ def test_old_referrers_are_not_shown_as_current(
 
     def shown(query: str = "") -> list[str]:
         answer = client.get(f"/repos/{popular.id}/traffic{query}").json()
-        return [item["referrer"] for item in answer["referrers"]]
+        sites = [item["referrer"] for item in answer["referrers"]]
+        assert [item["title"] for item in answer["pages"]] == sites
+        return sites
 
     assert shown() == []
     assert shown(f"?to={ago(20)}") == ["20.example"]

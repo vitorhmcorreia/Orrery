@@ -111,7 +111,7 @@ class FakeGithub:
             return httpx2.Response(204 if path.split("/")[2] in self.left_out else 404)
         if "/traffic/" in path:
             repo, _, kind = path.removeprefix(f"/repos/{self.login}/").partition("/traffic/")
-            empty: object = [] if kind == "popular/referrers" else {kind: []}
+            empty: object = [] if kind.startswith("popular/") else {kind: []}
             return httpx2.Response(
                 self.traffic_status.get(repo, 200),
                 json=self.traffic.get(f"{repo}/{kind}", empty),

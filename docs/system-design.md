@@ -41,7 +41,7 @@ Normal browsing is fine: a page needs about four requests, so two or three peopl
 ### Sleep
 The API sleeps after 15 minutes without a request. This has two costs:
 - The first visitor waits about a minute.
-- Background jobs stop too, because the worker lives inside the API. Each hourly wake-up gives it about 15 minutes, which is enough for about 450 follower checks (estimate) but only about 60 users' traffic.
+- Background jobs stop too, because the worker lives inside the API. Each hourly wake-up gives it about 15 minutes, which is enough for about 450 follower checks (estimate) but only about 50 users' traffic.
 
 ### Other limits
 
@@ -49,7 +49,7 @@ The API sleeps after 15 minutes without a request. This has two costs:
 | --- | --- | --- | --- |
 | Upstash | 500,000 commands a month | About 7 a minute when idle, and 9 for each job. One user's hourly checks cost 6,600 a month. | About 30 users if awake all month, about 55 if mostly asleep |
 | Neon compute | About 400 hours a month | Sleeps after 5 quiet minutes. Open tabs ask for news every minute, which keeps it awake. | A few people with the app open through the day |
-| Neon storage | 1 GB | Under 1 MB per user per year, now that old referrers are thinned out. | About 1,000 users for a year (estimate) |
+| Neon storage | 1 GB | Under 3 MB per user per year (estimate), most of it popular pages. Old referrers and pages are thinned out. | About 350 users for a year (estimate) |
 | Neon traffic | 5 GB a month | The nightly backup reads about half of the database's size, and the app's own reads come on top. | Back up less often once the database is above about 150 MB |
 | Render traffic | 5 GB a month | About 230 KB for a first visit | About 20,000 first visits |
 | Resend | 100 emails a day | Up to 24 alert emails per user per day | 4 busy users, or 100 weekly emails on a Monday |
@@ -71,7 +71,7 @@ The API sleeps after 15 minutes without a request. This has two costs:
 | 100,000 followers | 1,002 | 20% | 5 minutes |
 | 450,000 or more | 4,500, then it stops | 90% | Never finishes |
 
-Daily traffic adds 3 requests per repo.
+Daily traffic adds 4 requests per repo.
 
 ### Problems found
 1. **Very large accounts never finish.** The check stops at the safety margin, saves nothing, and starts again an hour later. It uses up the user's limit for nothing.
@@ -175,7 +175,7 @@ The slowest dashboard query took about 1 ms with 100 users and a year of data, s
 | Data | Keep | Why |
 | --- | --- | --- |
 | Daily views and clones | Always | It is the reason to use the app (FR17). 0.4 MB per user per year. |
-| Referrers | Daily for 90 days, then one every 14 days | Each row already covers 14 days. Without this they fill the database. |
+| Referrers and popular pages | Daily for 90 days, then one every 14 days | Each row already covers 14 days. Without this they fill the database. |
 | Follower counts, star and fork events | Always | The charts need them |
 | Notifications | 90 days | Old ones have no use |
 | Sent emails | 30 days, without the text | For finding problems |

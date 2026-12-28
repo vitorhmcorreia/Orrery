@@ -9,6 +9,7 @@ from app.schemas import (
     DashboardOut,
     DayCount,
     DayTrafficOut,
+    PageOut,
     ReferrerOut,
     RowId,
     TrafficDayOut,
@@ -49,10 +50,12 @@ def get_traffic(
 ) -> TrafficOut:
     if first and last and first > last:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "'from' must not be after 'to'")
-    days, referrers = charts.traffic_history(db, _own_repo(db, user, repo_id), first, last)
+    repo = _own_repo(db, user, repo_id)
+    days, referrers, pages = charts.traffic_history(db, repo, first, last)
     return TrafficOut(
         days=[TrafficDayOut.model_validate(day) for day in days],
         referrers=[ReferrerOut.model_validate(item) for item in referrers],
+        pages=[PageOut.model_validate(item) for item in pages],
     )
 
 

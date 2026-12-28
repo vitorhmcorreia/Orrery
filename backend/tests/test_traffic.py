@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import GithubAccount, Repo, TrafficDaily, TrafficReferrer
+from app.models import GithubAccount, Repo, TrafficDaily, TrafficPage, TrafficReferrer
 from app.services.checks import check_account
 from app.services.github import GithubError, GithubRateLimitError
 from app.services.traffic import save_account_traffic
@@ -22,6 +22,10 @@ def days(*rows: tuple[date, int, int]) -> list[dict[str, object]]:
     ]
 
 
+def page(path: str, title: str, count: int, uniques: int) -> dict[str, object]:
+    return {"path": path, "title": title, "count": count, "uniques": uniques}
+
+
 @pytest.fixture
 def account(client: TestClient, db: Session, github: FakeGithub, logged_in: str) -> GithubAccount:
     connect(client)
@@ -29,6 +33,10 @@ def account(client: TestClient, db: Session, github: FakeGithub, logged_in: str)
         "popular/views": {"views": days((MONDAY, 10, 4), (TUESDAY, 3, 2))},
         "popular/clones": {"clones": days((MONDAY, 5, 1), (TUESDAY, 0, 0))},
         "popular/popular/referrers": [{"referrer": "linkedin.com", "count": 7, "uniques": 3}],
+        "popular/popular/paths": [
+            page("/octo-test/popular", "Overview", 9, 4),
+            page("/octo-test/popular/issues", "/issues", 2, 1),
+        ],
         "small/views": {"views": days((MONDAY, 1, 1))},
     }
     return db.scalars(select(GithubAccount)).one()
@@ -60,12 +68,29 @@ def referrers(db: Session) -> list[tuple[date, str, int, int]]:
     return [(day, name, count, uniques) for day, name, count, uniques in db.execute(query)]
 
 
+def pages(db: Session) -> list[tuple[date, int, str, str, int, int]]:
+    query = select(
+        TrafficPage.date,
+        TrafficPage.position,
+        TrafficPage.path,
+        TrafficPage.title,
+        TrafficPage.count,
+        TrafficPage.uniques,
+    ).order_by(TrafficPage.position)
+    return [(day, a, b, c, d, e) for day, a, b, c, d, e in db.execute(query)]
+
+
 def test_one_row_per_repo_per_day(db: Session, account: GithubAccount) -> None:
     save_account_traffic(db, account.id)
 
     assert daily(db, "popular") == [(MONDAY, 10, 4, 5, 1), (TUESDAY, 3, 2, 0, 0)]
     assert daily(db, "small") == [(MONDAY, 1, 1, 0, 0)]
-    assert referrers(db) == [(datetime.now(UTC).date(), "linkedin.com", 7, 3)]
+    today = datetime.now(UTC).date()
+    assert referrers(db) == [(today, "linkedin.com", 7, 3)]
+    assert pages(db) == [
+        (today, 1, "/octo-test/popular", "Overview", 9, 4),
+        (today, 2, "/octo-test/popular/issues", "/issues", 2, 1),
+    ]
 
 
 def test_running_again_updates_the_same_rows(
@@ -77,11 +102,13 @@ def test_running_again_updates_the_same_rows(
         {"referrer": "google.com", "count": 2, "uniques": 2},
         {"referrer": "linkedin.com", "count": 9, "uniques": 4},
     ]
+    github.traffic["popular/popular/paths"] = [page("/octo-test/popular", "Overview", 12, 6)]
     save_account_traffic(db, account.id)
 
     assert daily(db, "popular") == [(MONDAY, 10, 4, 5, 1), (TUESDAY, 8, 6, 0, 0)]
     today = datetime.now(UTC).date()
     assert referrers(db) == [(today, "google.com", 2, 2), (today, "linkedin.com", 9, 4)]
+    assert pages(db) == [(today, 1, "/octo-test/popular", "Overview", 12, 6)]
 
 
 def test_days_github_no_longer_returns_are_kept(
@@ -226,12 +253,16 @@ def test_disconnecting_deletes_traffic(
     save_account_traffic(db, account.id)
     client.delete("/github")
 
-    for model in (TrafficDaily, TrafficReferrer):
+    for model in (TrafficDaily, TrafficReferrer, TrafficPage):
         assert db.scalar(select(func.count()).select_from(model)) == 0
 
 
-def test_old_referrers_are_kept_for_one_day_in_14(
-    db: Session, github: FakeGithub, account: GithubAccount
+@pytest.mark.parametrize("model", [TrafficReferrer, TrafficPage])
+def test_old_popular_lists_are_kept_for_one_day_in_14(
+    db: Session,
+    github: FakeGithub,
+    account: GithubAccount,
+    model: type[TrafficReferrer] | type[TrafficPage],
 ) -> None:
     today = datetime.now(UTC).date()
     popular = db.scalars(select(Repo).where(Repo.name == "popular")).one()
@@ -247,21 +278,29 @@ def test_old_referrers_are_kept_for_one_day_in_14(
     )
     db.add(other)
     db.flush()
-    db.add_all(
-        TrafficReferrer(
-            repo_id=repo.id, date=today - timedelta(days=ago), referrer=name, count=1, uniques=1
+
+    def old_row(repo: Repo, ago: int, number: int) -> TrafficReferrer | TrafficPage:
+        day = today - timedelta(days=ago)
+        if model is TrafficReferrer:
+            name = f"{number}.example"
+            return TrafficReferrer(repo_id=repo.id, date=day, referrer=name, count=1, uniques=1)
+        return TrafficPage(
+            repo_id=repo.id, date=day, position=number, path="/a", title="a", count=1, uniques=1
         )
+
+    db.add_all(
+        old_row(repo, ago, number)
         for repo in (popular, other)
         for ago in range(1, 301)
-        for name in ("a.example", "b.example")
+        for number in (1, 2)
     )
     db.commit()
 
     def kept(repo: Repo) -> list[int]:
         rows = db.execute(
-            select(TrafficReferrer.date, func.count())
-            .where(TrafficReferrer.repo_id == repo.id, TrafficReferrer.date < today)
-            .group_by(TrafficReferrer.date)
+            select(model.date, func.count())
+            .where(model.repo_id == repo.id, model.date < today)
+            .group_by(model.date)
         )
         days = {day: amount for day, amount in rows}
         assert set(days.values()) == {2}

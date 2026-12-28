@@ -17,6 +17,7 @@
 - `follower_counts`: github_account_id, date, count
 - `traffic_daily`: repo_id, date, views, unique_views, clones, unique_clones; unique on (repo_id, date)
 - `traffic_referrers`: repo_id, date, referrer, count, uniques
+- `traffic_pages`: repo_id, date, position (1 is the most viewed), path, title, count, uniques; GitHub's popular pages, at most 10 per repo and day
 
 ## Notifications
 - `notifications`: user_id, type, data (JSON), group_key (day, type and repo, so later changes update the same row), read_at, emailed_at (no longer used), created_at

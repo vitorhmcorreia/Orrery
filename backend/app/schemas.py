@@ -286,9 +286,19 @@ class ReferrerOut(BaseModel):
     uniques: int
 
 
+class PageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    path: str
+    title: str
+    count: int
+    uniques: int
+
+
 class TrafficOut(BaseModel):
     days: list[TrafficDayOut]
     referrers: list[ReferrerOut]
+    pages: list[PageOut]
 
 
 class DashboardTraffic(BaseModel):

@@ -128,9 +128,18 @@ class Referrer:
 
 
 @dataclass
+class Page:
+    path: str
+    title: str
+    count: int
+    uniques: int
+
+
+@dataclass
 class Traffic:
     days: dict[date, TrafficDay]
     referrers: list[Referrer]
+    pages: list[Page]
 
 
 def new_client() -> httpx2.Client:
@@ -460,6 +469,7 @@ def get_traffic(client: httpx2.Client, token: str, username: str, repo: str) -> 
     views = _get_traffic_part(client, token, f"{path}/views")
     clones = _get_traffic_part(client, token, f"{path}/clones")
     referrers = _get_traffic_part(client, token, f"{path}/popular/referrers")
+    pages = _get_traffic_part(client, token, f"{path}/popular/paths")
 
     days: defaultdict[date, TrafficDay] = defaultdict(TrafficDay)
     try:
@@ -474,6 +484,15 @@ def get_traffic(client: httpx2.Client, token: str, username: str, repo: str) -> 
             referrers=[
                 Referrer(referrer=item["referrer"], count=item["count"], uniques=item["uniques"])
                 for item in referrers
+            ],
+            pages=[
+                Page(
+                    path=item["path"],
+                    title=item["title"],
+                    count=item["count"],
+                    uniques=item["uniques"],
+                )
+                for item in pages
             ],
         )
     except (KeyError, TypeError, ValueError):

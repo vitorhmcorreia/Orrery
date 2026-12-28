@@ -6,14 +6,14 @@ from sqlalchemy import Integer, delete, func, or_, select, type_coerce, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, aliased
 
-from app.models import GithubAccount, Repo, TrafficDaily, TrafficReferrer
+from app.models import GithubAccount, Repo, TrafficDaily, TrafficPage, TrafficReferrer
 from app.services import github
 
 logger = logging.getLogger(__name__)
 
 # With this many errors one after another, GitHub itself is down.
 OUTAGE_AFTER = 5
-REFERRER_DAYS_KEPT = 90
+POPULAR_DAYS_KEPT = 90
 GITHUB_DAYS = 14
 COUNTS = ("views", "unique_views", "clones", "unique_clones")
 
@@ -107,11 +107,8 @@ def _save_traffic(db: Session, repo_id: int, traffic: github.Traffic) -> None:
         )
 
     today = datetime.now(UTC).date()
-    db.execute(
-        delete(TrafficReferrer).where(
-            TrafficReferrer.repo_id == repo_id, TrafficReferrer.date == today
-        )
-    )
+    for model in (TrafficReferrer, TrafficPage):
+        db.execute(delete(model).where(model.repo_id == repo_id, model.date == today))
     db.add_all(
         TrafficReferrer(
             repo_id=repo_id,
@@ -122,24 +119,39 @@ def _save_traffic(db: Session, repo_id: int, traffic: github.Traffic) -> None:
         )
         for item in traffic.referrers
     )
-    _thin_out_referrers(db, repo_id, today)
+    db.add_all(
+        TrafficPage(
+            repo_id=repo_id,
+            date=today,
+            position=position,
+            path=item.path,
+            title=item.title,
+            count=item.count,
+            uniques=item.uniques,
+        )
+        for position, item in enumerate(traffic.pages, start=1)
+    )
+    for model in (TrafficReferrer, TrafficPage):
+        _thin_out(db, model, repo_id, today)
 
 
-def _thin_out_referrers(db: Session, repo_id: int, today: date) -> None:
+def _thin_out(
+    db: Session, model: type[TrafficReferrer] | type[TrafficPage], repo_id: int, today: date
+) -> None:
     """Of old days, keep the newest in every 14, because each one covers the 14 before it."""
-    newer = aliased(TrafficReferrer)
+    newer = aliased(model)
     start = date(2000, 1, 3)
     # Whole numbers, so all days of a block get the same one.
-    block = type_coerce(TrafficReferrer.date - start, Integer) // GITHUB_DAYS
+    block = type_coerce(model.date - start, Integer) // GITHUB_DAYS
     newer_block = type_coerce(newer.date - start, Integer) // GITHUB_DAYS
     db.execute(
-        delete(TrafficReferrer).where(
-            TrafficReferrer.repo_id == repo_id,
-            TrafficReferrer.date < today - timedelta(days=REFERRER_DAYS_KEPT),
+        delete(model).where(
+            model.repo_id == repo_id,
+            model.date < today - timedelta(days=POPULAR_DAYS_KEPT),
             select(newer.date)
             .where(
                 newer.repo_id == repo_id,
-                newer.date > TrafficReferrer.date,
+                newer.date > model.date,
                 newer_block == block,
             )
             .exists(),

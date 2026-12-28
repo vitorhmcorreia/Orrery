@@ -207,6 +207,21 @@ class TrafficReferrer(Base):
     uniques: Mapped[int]
 
 
+class TrafficPage(Base):
+    __tablename__ = "traffic_pages"
+
+    repo_id: Mapped[int] = mapped_column(
+        ForeignKey("repos.id", ondelete="CASCADE"), primary_key=True
+    )
+    date: Mapped[dt.date] = mapped_column(Date, primary_key=True)
+    # The place in GitHub's list, 1 is the most viewed. A path can be too long for a key.
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    path: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    count: Mapped[int]
+    uniques: Mapped[int]
+
+
 class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (
