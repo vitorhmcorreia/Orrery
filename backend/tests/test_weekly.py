@@ -68,10 +68,10 @@ def add_history(db: Session, account: GithubAccount) -> None:
             unique_clones=1,
         )
         for repo, day, views, clones in [
-            (small, 14, 10, 1),
-            (popular, 20, 7, 2),
-            (popular, 13, 500, 500),
-            (popular, 21, 500, 500),
+            (small, 12, 10, 1),
+            (popular, 18, 7, 2),
+            (popular, 11, 500, 500),
+            (popular, 19, 500, 500),
         ]
     )
     db.commit()
@@ -90,7 +90,7 @@ def test_weekly_email_has_followers_stars_and_traffic(
     assert "Followers: 2 new, 1 lost" in body
     assert "Stars: 5 new, 4 lost" in body
     assert "Forks: 2 new" in body
-    assert "Traffic: 17 views, 3 clones" in body
+    assert "Traffic (Dec 12 to Dec 18): 17 views, 3 clones" in body
     assert "/settings" in body
 
 
@@ -168,7 +168,30 @@ def test_one_view_is_not_plural(db: Session, account: GithubAccount, outbox: Out
     db.commit()
     send_weekly_summary(db, account.id, MONDAY)
 
-    assert "Traffic: 1 view, 1 clone\n" in outbox[0][2]
+    assert "Traffic (Dec 12 to Dec 18): 1 view, 1 clone\n" in outbox[0][2]
+
+
+def test_each_traffic_day_is_in_exactly_one_weekly_email(
+    db: Session, account: GithubAccount, outbox: Outbox
+) -> None:
+    repo = db.scalars(select(Repo).limit(1)).one()
+    db.add_all(
+        TrafficDaily(
+            repo_id=repo.id,
+            date=date(2026, 12, 12) + timedelta(days=day),
+            views=1,
+            unique_views=1,
+            clones=0,
+            unique_clones=0,
+        )
+        for day in range(14)
+    )
+    db.commit()
+    send_weekly_summary(db, account.id, MONDAY)
+    send_weekly_summary(db, account.id, MONDAY + timedelta(days=7))
+
+    assert "Traffic (Dec 12 to Dec 18): 7 views, 0 clones" in outbox[0][2]
+    assert "Traffic (Dec 19 to Dec 25): 7 views, 0 clones" in outbox[1][2]
 
 
 def test_weekly_email_is_saved_together_with_its_next_date(

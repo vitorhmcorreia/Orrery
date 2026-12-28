@@ -31,7 +31,7 @@ Not built yet, planned for v1.1: FR2 (Google login), FR4 (login codes), FR5 (two
 - FR12: The system shall alert the user on a new follower or unfollower, a new star or unstar, and a new fork.
 - FR13: The user shall receive alerts in the app and by email.
 - FR14: The user can choose which alerts they get and turn email off.
-- FR18: The system shall email the user a weekly summary of new and lost followers and stars, and traffic.
+- FR18: The system shall email the user a weekly summary of new and lost followers and stars, and traffic. The traffic week ends 2 days earlier than the rest, because GitHub's numbers come late; the email shows its dates.
 - FR19: The user can choose in-app alerts as instant or as one daily summary.
 
 **Charts and history**
