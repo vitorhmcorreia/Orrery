@@ -41,7 +41,7 @@ Normal browsing is fine: a page needs about four requests, so two or three peopl
 ### Sleep
 The API sleeps after 15 minutes without a request. This has two costs:
 - The first visitor waits about a minute.
-- Background jobs stop too, because the worker lives inside the API. Each hourly wake-up gives it about 15 minutes, which is enough for about 450 follower checks (estimate) but only about 50 users' traffic.
+- Background jobs stop too, because the worker lives inside the API. Each hourly wake-up gives it about 15 minutes, which is enough for about 450 follower checks (estimate) but only about 45 users' traffic.
 
 ### Other limits
 
@@ -49,7 +49,7 @@ The API sleeps after 15 minutes without a request. This has two costs:
 | --- | --- | --- | --- |
 | Upstash | 500,000 commands a month | About 7 a minute when idle, and 9 for each job. One user's hourly checks cost 6,600 a month. | About 30 users if awake all month, about 55 if mostly asleep |
 | Neon compute | About 400 hours a month | Sleeps after 5 quiet minutes. Open tabs ask for news every minute, which keeps it awake. | A few people with the app open through the day |
-| Neon storage | 1 GB | Under 3 MB per user per year (estimate), most of it popular pages. Old referrers and pages are thinned out. | About 350 users for a year (estimate) |
+| Neon storage | 1 GB | Up to 6 MB per user per year, now that old referrers and popular pages are thinned out. | At least about 170 users for a year (estimate) |
 | Neon traffic | 5 GB a month | The nightly backup reads about half of the database's size, and the app's own reads come on top. | Back up less often once the database is above about 150 MB |
 | Render traffic | 5 GB a month | About 230 KB for a first visit | About 20,000 first visits |
 | Resend | 100 emails a day | Up to 24 alert emails per user per day | 4 busy users, or 100 weekly emails on a Monday |
@@ -181,7 +181,7 @@ The slowest dashboard query took about 1 ms with 100 users and a year of data, s
 | Sent emails | 30 days, without the text | For finding problems |
 | Used and expired codes | 7 days | Never needed again |
 
-This brings storage to under 1 MB per user per year, so 1 GB lasts about 1,000 users for a year (estimate).
+This keeps storage under 6 MB per user per year with 14 repos: 0.4 MB of daily numbers, 2.5 MB of referrers and 2.9 MB of popular pages, measured with made-up rows and every list full (10 rows). Most lists are shorter. So 1 GB lasts at least about 170 users for a year (estimate).
 
 ### Backups
 - **Today:** Neon's free plan can go back 6 hours. A mistake noticed the next day can't be undone.
