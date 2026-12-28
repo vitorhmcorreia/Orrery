@@ -171,27 +171,36 @@ def test_one_view_is_not_plural(db: Session, account: GithubAccount, outbox: Out
     assert "Traffic (Dec 12 to Dec 18): 1 view, 1 clone\n" in outbox[0][2]
 
 
-def test_each_traffic_day_is_in_exactly_one_weekly_email(
+def test_traffic_that_arrives_two_days_late_is_in_exactly_one_weekly_email(
     db: Session, account: GithubAccount, outbox: Outbox
 ) -> None:
     repo = db.scalars(select(Repo).limit(1)).one()
-    db.add_all(
-        TrafficDaily(
-            repo_id=repo.id,
-            date=date(2026, 12, 12) + timedelta(days=day),
-            views=1,
-            unique_views=1,
-            clones=0,
-            unique_clones=0,
+
+    def save_one_view_a_day(first: int, last: int) -> None:
+        db.add_all(
+            TrafficDaily(
+                repo_id=repo.id,
+                date=date(2026, 12, day),
+                views=1,
+                unique_views=1,
+                clones=0,
+                unique_clones=0,
+            )
+            for day in range(first, last + 1)
         )
-        for day in range(14)
-    )
-    db.commit()
+        db.commit()
+
+    # On Monday the 21st GitHub has the numbers up to Saturday. Sunday's come after the email.
+    save_one_view_a_day(12, 19)
     send_weekly_summary(db, account.id, MONDAY)
+    save_one_view_a_day(20, 26)
     send_weekly_summary(db, account.id, MONDAY + timedelta(days=7))
 
-    assert "Traffic (Dec 12 to Dec 18): 7 views, 0 clones" in outbox[0][2]
-    assert "Traffic (Dec 19 to Dec 25): 7 views, 0 clones" in outbox[1][2]
+    first, second = (body for _, _, body in outbox)
+    assert ": 7 views, 0 clones" in first
+    assert ": 7 views, 0 clones" in second
+    assert "Traffic (Dec 12 to Dec 18)" in first
+    assert "Traffic (Dec 19 to Dec 25)" in second
 
 
 def test_weekly_email_is_saved_together_with_its_next_date(
