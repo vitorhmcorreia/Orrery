@@ -1,13 +1,14 @@
 import { formatNumber } from '../format.js'
 import ExternalLink from './ExternalLink.jsx'
+import PopularNote from './PopularNote.jsx'
 
-function PopularPages({ items }) {
+function PopularPages({ items, date }) {
   if (!items) return null
 
   return (
     <section className="section card">
       <h2 className="section__title">Popular pages</h2>
-      <p className="note">GitHub’s totals for the 14 days before the last reading.</p>
+      <PopularNote date={date} />
       {items.length === 0 && <p className="section__empty">No pages saved for these days.</p>}
       {items.length > 0 && (
         <table className="table">

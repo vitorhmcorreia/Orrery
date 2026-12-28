@@ -93,9 +93,9 @@ function RepoHistory({ id }) {
           onRetry={stars.retry}
           emptyText={dailyTiming(connection, 'Stars')}
         />
-        <Referrers items={traffic.data?.referrers} />
+        <Referrers items={traffic.data?.referrers} date={traffic.data?.referrers_date} />
       </div>
-      <PopularPages items={traffic.data?.pages} />
+      <PopularPages items={traffic.data?.pages} date={traffic.data?.pages_date} />
     </>
   )
 }

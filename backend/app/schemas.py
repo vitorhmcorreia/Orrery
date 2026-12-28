@@ -168,6 +168,8 @@ class RepoOut(BaseModel):
 
 
 class RepoListItem(RepoOut):
+    is_fork: bool
+    is_private: bool
     # One number for each of the last 30 days, or None for a day that was not saved.
     daily_views: list[int | None] = []
 
@@ -297,7 +299,10 @@ class PageOut(BaseModel):
 
 class TrafficOut(BaseModel):
     days: list[TrafficDayOut]
+    # The day GitHub gave the list, which can be older than the newest of the days.
+    referrers_date: dt.date | None
     referrers: list[ReferrerOut]
+    pages_date: dt.date | None
     pages: list[PageOut]
 
 

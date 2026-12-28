@@ -44,3 +44,29 @@ def test_repo_list_shows_the_last_push(
     pushed, empty = client.get("/repos").json()["repos"]
     assert datetime.fromisoformat(pushed["pushed_at"]) == datetime(2026, 12, 19, 8, 30, tzinfo=UTC)
     assert empty["pushed_at"] is None
+
+
+def test_repo_list_marks_forks_and_private_repos(
+    client: TestClient, github: FakeGithub, logged_in: str
+) -> None:
+    def marks() -> dict[str, tuple[bool, bool]]:
+        repos = client.get("/repos").json()["repos"]
+        return {repo["name"]: (repo["is_fork"], repo["is_private"]) for repo in repos}
+
+    github.installation = 77
+    github.repos = [
+        repo_json(3, "own"),
+        repo_json(2, "copy", fork=True),
+        repo_json(1, "secret", private=True),
+    ]
+    connect(client)
+    assert marks() == {"own": (False, False), "copy": (True, False), "secret": (False, True)}
+
+    # Both can change later: GitHub can detach a fork, and a repo can be made public.
+    github.repos = [
+        repo_json(3, "own"),
+        repo_json(2, "copy"),
+        repo_json(1, "secret"),
+    ]
+    client.post("/repos/import")
+    assert marks() == {"own": (False, False), "copy": (False, False), "secret": (False, False)}

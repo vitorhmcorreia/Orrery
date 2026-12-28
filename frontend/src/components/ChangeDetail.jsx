@@ -80,7 +80,9 @@ function RepoViews({ id, name, marked, withSites }) {
         onRetry={retry}
         emptyText={trafficTiming(connection)}
       />
-      {withSites && data?.referrers.length > 0 && <Referrers items={data.referrers} />}
+      {withSites && data?.referrers.length > 0 && (
+        <Referrers items={data.referrers} date={data.referrers_date} />
+      )}
     </>
   )
 }

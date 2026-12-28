@@ -54,7 +54,9 @@ def get_traffic(
     days, referrers, pages = charts.traffic_history(db, repo, first, last)
     return TrafficOut(
         days=[TrafficDayOut.model_validate(day) for day in days],
+        referrers_date=referrers[0].date if referrers else None,
         referrers=[ReferrerOut.model_validate(item) for item in referrers],
+        pages_date=pages[0].date if pages else None,
         pages=[PageOut.model_validate(item) for item in pages],
     )
 

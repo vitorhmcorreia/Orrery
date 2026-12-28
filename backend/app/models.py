@@ -116,6 +116,8 @@ class Repo(Base):
     traffic_saved_on: Mapped[dt.date | None] = mapped_column(Date)
     # False once the repo is deleted, moved away, or private without the app. Its history stays.
     is_listed: Mapped[bool] = mapped_column(default=True, server_default=true())
+    is_fork: Mapped[bool] = mapped_column(default=False, server_default=false())
+    is_private: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     account: Mapped[GithubAccount] = relationship()
 

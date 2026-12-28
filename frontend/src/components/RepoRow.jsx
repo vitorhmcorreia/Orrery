@@ -1,4 +1,4 @@
-import { GitFork, Star } from 'lucide-react'
+import { GitFork, Lock, Star } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatNumber, formatUpdated } from '../format.js'
 import Language from './Language.jsx'
@@ -12,6 +12,11 @@ function RepoRow({ repo }) {
           <Link className="repo-row__link" to={`/repos/${repo.id}`}>
             {repo.name}
           </Link>
+          {repo.is_private && (
+            <span className="repo-row__private">
+              <Lock size={14} /> Private
+            </span>
+          )}
         </h2>
         {repo.description && <p className="repo-row__text">{repo.description}</p>}
       </div>

@@ -15,6 +15,7 @@ def repo_json(repo_id: int, name: str, **changes: object) -> dict[str, object]:
         "id": repo_id,
         "name": name,
         "private": False,
+        "fork": False,
         "description": f"About {name}",
         "language": "Python",
         "stargazers_count": repo_id,

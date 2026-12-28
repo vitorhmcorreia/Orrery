@@ -316,6 +316,8 @@ def save_repos(db: Session, account: GithubAccount, found: Sequence[github.Found
         repo.stars = item.stars
         repo.forks = item.forks
         repo.pushed_at = item.pushed_at
+        repo.is_fork = item.is_fork
+        repo.is_private = item.is_private
         repo.synced_at = now
         repo.is_listed = True
     db.execute(

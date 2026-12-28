@@ -279,6 +279,29 @@ def test_old_popular_lists_are_not_shown_as_current(
     assert shown(f"?to={ago(100)}") == ["200.example"]
 
 
+def test_popular_lists_have_the_day_they_were_read(
+    client: TestClient, db: Session, popular: Repo
+) -> None:
+    def dates() -> tuple[str | None, str | None]:
+        answer = client.get(f"/repos/{popular.id}/traffic").json()
+        return answer["referrers_date"], answer["pages_date"]
+
+    add_traffic(db, popular, 0, 3, 1)
+    assert dates() == (None, None)
+
+    # GitHub had nothing on the days after these, so each list keeps its own day.
+    db.add(
+        TrafficReferrer(repo_id=popular.id, date=ago(9), referrer="old.example", count=5, uniques=5)
+    )
+    db.add(
+        TrafficPage(
+            repo_id=popular.id, date=ago(4), position=1, path="/a", title="a", count=5, uniques=5
+        )
+    )
+    db.commit()
+    assert dates() == (ago(9).isoformat(), ago(4).isoformat())
+
+
 def test_change_in_7_days_has_7_days(client: TestClient, db: Session, popular: Repo) -> None:
     for days in (6, 7):
         db.add(RepoEvent(repo_id=popular.id, type="star", amount=days, happened_at=noon(days)))

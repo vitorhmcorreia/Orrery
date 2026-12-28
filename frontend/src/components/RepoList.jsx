@@ -13,7 +13,7 @@ const SORTS = [
 ]
 
 const AT_ONCE = 50
-const NO_FILTER = { search: '', language: '', sort: 'views', show: String(AT_ONCE) }
+const NO_FILTER = { search: '', language: '', forks: '', sort: 'views', show: String(AT_ONCE) }
 
 function readFilter(params) {
   const filter = { ...NO_FILTER, ...Object.fromEntries(params) }
@@ -26,12 +26,16 @@ const sum = (values) => values.reduce((total, value) => total + (value ?? 0), 0)
 const { compare } = new Intl.Collator()
 const byName = (one, other) => compare(one.name, other.name)
 
-function select(repos, { search, language, sort }) {
+function select(repos, { search, language, hideForks, sort }) {
   const words = search.toLowerCase().split(/\s+/)
   return repos
     .filter((repo) => {
       const text = `${repo.name} ${repo.description ?? ''}`.toLowerCase()
-      return (!language || repo.language === language) && words.every((word) => text.includes(word))
+      return (
+        (!language || repo.language === language) &&
+        !(hideForks && repo.is_fork) &&
+        words.every((word) => text.includes(word))
+      )
     })
     .map((repo) => ({ ...repo, views: sum(repo.daily_views) }))
     .sort((one, other) => (sort === 'name' ? 0 : other[sort] - one[sort]) || byName(one, other))
@@ -45,8 +49,10 @@ function RepoList({ repos }) {
   const limit = Number(filter.show) || AT_ONCE
   const languages = [...new Set(repos.map((repo) => repo.language).filter(Boolean))].sort()
   const language = languages.includes(filter.language) ? filter.language : NO_FILTER.language
-  const found = select(repos, { search, language, sort })
-  const filtered = Boolean(search || language)
+  const hasForks = repos.some((repo) => repo.is_fork)
+  const hideForks = hasForks && filter.forks === 'hide'
+  const found = select(repos, { search, language, hideForks, sort })
+  const filtered = Boolean(search || language || hideForks)
 
   function change(part) {
     const next = { ...filter, show: NO_FILTER.show, ...part }
@@ -64,7 +70,7 @@ function RepoList({ repos }) {
 
   function clear(event) {
     event.currentTarget.closest('.repo-list').querySelector('input').focus()
-    change({ search: '', language: '' })
+    change({ search: '', language: '', forks: '' })
   }
 
   return (
@@ -104,6 +110,17 @@ function RepoList({ repos }) {
             </option>
           ))}
         </select>
+        {hasForks && (
+          <label className="option__label repo-list__forks">
+            <input
+              className="option__input"
+              type="checkbox"
+              checked={hideForks}
+              onChange={(event) => change({ forks: event.target.checked ? 'hide' : '' })}
+            />
+            Hide forks
+          </label>
+        )}
       </search>
       <p className="note" role="status">
         {filtered

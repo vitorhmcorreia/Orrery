@@ -110,6 +110,8 @@ class FoundRepo:
     stars: int
     forks: int
     pushed_at: datetime | None
+    is_fork: bool
+    is_private: bool
 
 
 @dataclass
@@ -419,6 +421,8 @@ def list_repos(
                 stars=item["stargazers_count"],
                 forks=item["forks_count"],
                 pushed_at=_time(item.get("pushed_at")),
+                is_fork=bool(item.get("fork")),
+                is_private=bool(item.get("private")),
             )
             for item in items
         }
