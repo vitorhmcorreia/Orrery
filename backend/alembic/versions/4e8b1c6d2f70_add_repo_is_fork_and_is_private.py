@@ -2,7 +2,7 @@
 
 Revision ID: 4e8b1c6d2f70
 Revises: 9c4f2b7e1d35
-Create Date: 2026-12-28 13:40:00.000000
+Create Date: 2026-12-28 13:24:00.000000
 """
 
 from collections.abc import Sequence

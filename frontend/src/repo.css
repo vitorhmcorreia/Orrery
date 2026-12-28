@@ -241,13 +241,13 @@
   .repo-list__search {
     grid-column: auto;
   }
-
-  .repo-list__forks {
-    grid-column: 4;
-  }
 }
 
 @media (width >= 60rem) {
+  .repo-list__forks {
+    grid-column: 4;
+  }
+
   .repo-row {
     grid-template-columns: minmax(0, 1fr) 20rem 14.5rem;
     gap: 2rem;
